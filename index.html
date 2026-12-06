@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LEXICO CHAIN</title>
+<style>
+  :root{
+    --bg:#0b0e17; --panel:#121826; --panel2:#1a2233;
+    --ink:#e8ecf4; --dim:#8b96ab; --gold:#ffcf5c;
+    --good:#4ade80; --bad:#f87171; --accent:#7c9cff; --accent2:#c07cff;
+    --mono:'JetBrains Mono','Fira Code',ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%,#182034 0%,var(--bg) 60%);
+    color:var(--ink); font-family:var(--mono);
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
+  }
+  #stage{
+    position:relative; width:min(680px,94vw); height:min(760px,96vh);
+    display:flex; flex-direction:column; border-radius:18px;
+    background:linear-gradient(180deg,#141b2b,#0e1420);
+    box-shadow:0 30px 80px rgba(0,0,0,.55), inset 0 0 0 1px #26314a;
+    overflow:hidden;
+  }
+  header{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:14px 20px; border-bottom:1px solid #1f2940; gap:12px;
+  }
+  .brand{font-weight:700; letter-spacing:.18em; font-size:15px}
+  .brand b{color:var(--accent)}
+  .hud{display:flex; gap:16px; font-size:12px; color:var(--dim)}
+  .hud span b{color:var(--ink); font-size:15px}
+  #timerbox{width:110px}
+  #timerbar{height:6px; border-radius:3px; background:#1e2738; overflow:hidden}
+  #timerfill{height:100%; width:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .3s linear}
+  .low #timerfill{background:var(--bad)}
+  #timerlabel{font-size:11px; color:var(--dim); text-align:right; margin-top:4px}
+
+  #field{position:relative; flex:1; overflow:hidden}
+  .drop{
+    position:absolute; top:-46px; width:38px; height:44px; margin-left:-19px;
+    border-radius:8px; display:flex; align-items:center; justify-content:center;
+    font-size:20px; font-weight:700; user-select:none;
+    background:linear-gradient(180deg,#2a3552,#1d2740);
+    box-shadow:0 4px 12px rgba(0,0,0,.4), inset 0 0 0 1px #3a4763;
+    will-change:transform;
+  }
+  .drop.gold{
+    background:linear-gradient(180deg,#ffd977,#e9a93d); color:#3d2c05;
+    box-shadow:0 0 18px rgba(255,207,92,.55), inset 0 0 0 1px #ffe9a8;
+    animation:glowpulse 1.2s ease-in-out infinite;
+  }
+  @keyframes glowpulse{50%{box-shadow:0 0 30px rgba(255,207,92,.85), inset 0 0 0 1px #fff3c9}}
+  #trayzone{padding:10px 20px 14px; border-top:1px solid #1f2940; background:#0d1320}
+  #tray{display:flex; flex-wrap:wrap; gap:6px; min-height:78px; padding:8px;
+    border-radius:10px; background:#0a0f1a; box-shadow:inset 0 0 0 1px #223052}
+  .tile{
+    width:38px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    font-size:20px;font-weight:700;background:linear-gradient(180deg,#2a3552,#1d2740);
+    box-shadow:0 3px 8px rgba(0,0,0,.35), inset 0 0 0 1px #3a4763;
+    animation:pop-in .18s ease-out; position:relative;
+  }
+  .tile.gold{
+    background:linear-gradient(180deg,#ffd977,#e9a93d); color:#3d2c05;
+    box-shadow:0 0 14px rgba(255,207,92,.5), inset 0 0 0 1px #ffe9a8;
+    animation:pop-in .18s ease-out, glowpulse 1.2s ease-in-out infinite;
+  }
+  .tile.used{opacity:.22; transform:scale(.88)}
+  .tile.willuse{outline:2px solid var(--accent); outline-offset:1px; transform:translateY(-4px);
+    transition:transform .1s}
+  @keyframes pop-in{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+  .tile.out{animation:vanish .25s ease-in forwards}
+  @keyframes vanish{to{transform:scale(.2) rotate(20deg);opacity:0}}
+
+  #inputrow{display:flex; gap:10px; margin-top:10px}
+  #word{
+    flex:1; background:#0a0f1a; border:1px solid #2a3856; border-radius:10px;
+    color:var(--ink); font-family:var(--mono); font-size:20px; letter-spacing:.15em;
+    padding:10px 14px; text-transform:uppercase; outline:none;
+  }
+  #word:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(124,156,255,.15)}
+  #submit{
+    background:linear-gradient(180deg,var(--accent),#5b78e6); color:#fff; border:0;
+    border-radius:10px; padding:0 22px; font-family:var(--mono); font-weight:700;
+    letter-spacing:.1em; cursor:pointer; font-size:14px;
+  }
+  #submit:hover{filter:brightness(1.12)}
+  #feedback{height:22px; margin-top:8px; font-size:13px; text-align:center; transition:opacity .2s}
+  .fb-ok{color:var(--good)} .fb-no{color:var(--bad)} .fb-info{color:var(--dim)}
+  #chainbox{position:absolute; right:16px; top:14px; text-align:right; pointer-events:none}
+  #chainval{font-size:34px; font-weight:800; color:var(--accent);
+    text-shadow:0 0 18px rgba(124,156,255,.6); transition:transform .15s}
+  .chainbump #chainval{transform:scale(1.4)}
+  #chainlabel{font-size:11px; color:var(--dim); letter-spacing:.2em}
+  #strikes{position:absolute; left:16px; top:14px; font-size:18px; letter-spacing:4px; pointer-events:none}
+
+  .overlay{
+    position:absolute; inset:0; background:rgba(8,11,19,.92); backdrop-filter:blur(6px);
+    display:flex; align-items:center; justify-content:center; z-index:20;
+  }
+  .panel{
+    width:min(560px,90%); background:var(--panel); border-radius:16px;
+    padding:32px 36px; box-shadow:0 0 0 1px #2a3856, 0 30px 60px rgba(0,0,0,.6);
+    animation:panel-in .35s cubic-bezier(.2,1.4,.4,1);
+  }
+  @keyframes panel-in{from{transform:translateY(30px) scale(.96);opacity:0}}
+  .panel h1{font-size:30px; letter-spacing:.22em; margin-bottom:4px}
+  .panel h1 b{color:var(--accent)}
+  .panel .tag{color:var(--dim); font-size:13px; margin-bottom:22px}
+  .rules{list-style:none; font-size:14px; line-height:1.7; color:#c7d0e0; margin-bottom:24px}
+  .rules li{padding-left:26px; position:relative; margin-bottom:10px}
+  .rules li::before{content:'◆'; position:absolute; left:0; color:var(--accent); font-size:11px; top:5px}
+  .rules b{color:var(--gold)}
+  .rules .k{color:var(--accent)}
+  .bigbtn{
+    width:100%; padding:14px; border:0; border-radius:12px; cursor:pointer;
+    font-family:var(--mono); font-size:16px; font-weight:700; letter-spacing:.15em; color:#fff;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    box-shadow:0 8px 24px rgba(124,156,255,.3);
+  }
+  .bigbtn:hover{filter:brightness(1.15)}
+  #endstats{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:22px}
+  .stat{background:var(--panel2); border-radius:12px; padding:14px; text-align:center}
+  .stat .v{font-size:24px; font-weight:800; color:var(--accent)}
+  .stat .k2{font-size:11px; color:var(--dim); letter-spacing:.15em; margin-top:4px}
+  #wordlist{font-size:12px; color:var(--dim); line-height:1.9; max-height:110px; overflow:auto;
+    margin-bottom:20px; padding-right:6px}
+  #wordlist b{color:var(--gold)}
+  .hidden{display:none!important}
+  .shake{animation:shake .3s}
+  @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  .floatscore{
+    position:absolute; font-weight:800; font-size:18px; color:var(--good);
+    pointer-events:none; animation:floatup .8s ease-out forwards; z-index:10;
+  }
+  @keyframes floatup{to{transform:translateY(-40px);opacity:0}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <header>
+    <div class="brand">LEXICO <b>CHAIN</b></div>
+    <div class="hud">
+      <span>SCORE <b id="score">0</b></span>
+      <span id="timerbox"><div id="timerbar"><div id="timerfill"></div></div>
+        <div id="timerlabel">3:30</div></span>
+    </div>
+  </header>
+
+  <div id="field">
+    <div id="strikes"></div>
+    <div id="chainbox"><div id="chainval">×1.0</div><div id="chainlabel">CHAIN</div></div>
+  </div>
+
+  <div id="trayzone">
+    <div id="tray"></div>
+    <div id="inputrow">
+      <input id="word" autocomplete="off" spellcheck="false" placeholder="Type a word…">
+      <button id="submit">CHAIN ⏎</button>
+    </div>
+    <div id="feedback" class="fb-info">Every word must start with the last letter of your previous word.</div>
+  </div>
+
+  <!-- START -->
+  <div class="overlay" id="startov">
+    <div class="panel">
+      <h1>LEXICO <b>CHAIN</b></h1>
+      <div class="tag">a word-chain duel against the clock</div>
+      <ul class="rules">
+        <li>Letters <b>rain from the sky</b> into your tray. Catch as many as you can — if the tray overflows (12 tiles), you take a strike.</li>
+        <li>Build words from your tiles (each tile used once, <span class="k">3–8 letters</span>). <span class="k">3 strikes</span> and the rain ends you.</li>
+        <li><b>THE CHAIN RULE:</b> each new word must start with the <b>last letter</b> of your previous word. Chain it — <span class="k">snakes → safe → ember → …</span></li>
+        <li>Longer words and longer chains score more (up to <span class="k">×4</span>). <b>Golden tiles</b> are worth +25 each.</li>
+        <li>A word that fails costs nothing — but every letter the rain drops while you hesitate is gone. You have <span class="k">3:30</span>.</li>
+      </ul>
+      <button class="bigbtn" id="startbtn">START THE RAIN</button>
+    </div>
+  </div>
+
+  <!-- END -->
+  <div class="overlay hidden" id="endov">
+    <div class="panel">
+      <h1 id="endtitle">CHAIN <b>BROKEN</b></h1>
+      <div class="tag" id="endsub">the rain washed your letters away</div>
+      <div id="endstats">
+        <div class="stat"><div class="v" id="es-score">0</div><div class="k2">SCORE</div></div>
+        <div class="stat"><div class="v" id="es-words">0</div><div class="k2">WORDS</div></div>
+        <div class="stat"><div class="v" id="es-chain">0</div><div class="k2">BEST CHAIN</div></div>
+      </div>
+      <div id="wordlist"></div>
+      <button class="bigbtn" id="againbtn">RAIN AGAIN</button>
+    </div>
+  </div>
+</div>
+
+<script src="words.js"></script>
+<script src="game.js"></script>
+<script>
+(function(){
+  'use strict';
+  var DICT = new Set(WORDS);
+  var L = window.LEXICO;
+
+  var GAME_SECONDS = 210, SPAWN_EVERY = 2600, FALL_MS = 9000, GOLD_CHANCE = 0.18;
+  var TRAY_MAX = 12;
+
+  var state, drops, tray, running, spawnTimer, tickTimer, dom = {};
+
+  function $(id){ return document.getElementById(id); }
+  dom = {field:$('field'), tray:$('tray'), word:$('word'), submit:$('submit'),
+    score:$('score'), timerfill:$('timerfill'), timerlabel:$('timerlabel'),
+    feedback:$('feedback'), strikes:$('strikes'), chainval:$('chainval'),
+    startov:$('startov'), endov:$('endov'), stage:$('stage'),
+    endtitle:$('endtitle'), endsub:$('endsub'),
+    'es-score':$('es-score'), 'es-words':$('es-words'), 'es-chain':$('es-chain'),
+    wordlist:$('wordlist')};
+
+  function reset(){
+    state = {score:0, chain:0, bestChain:0, prev:'', strikes:0,
+      started:Date.now(), seconds:GAME_SECONDS, words:[], golds:0};
+    drops = []; tray = [];
+    running = true;
+    renderTray(); renderHud(); renderStrikes();
+    dom.word.value=''; dom.word.disabled=false; dom.submit.disabled=false;
+    dom.word.focus();
+  }
+
+  // ---------- rendering ----------
+  function renderTray(){
+    dom.tray.innerHTML='';
+    tray.forEach(function(t){
+      var el=document.createElement('div');
+      el.className='tile'+(t.gold?' gold':''); el.textContent=t.ch.toUpperCase();
+      el.dataset.id=t.id; dom.tray.appendChild(el); t.el=el;
+    });
+  }
+  function addTile(ch, gold){
+    var t={id:'t'+Math.random().toString(36).slice(2), ch:ch, gold:!!gold, el:null};
+    tray.push(t);
+    var el=document.createElement('div');
+    el.className='tile'+(t.gold?' gold':''); el.textContent=ch.toUpperCase();
+    el.dataset.id=t.id; dom.tray.appendChild(el); t.el=el;
+    if(tray.length>=TRAY_MAX) dom.tray.style.boxShadow='inset 0 0 0 1px #f87171, 0 0 14px rgba(248,113,113,.35)';
+    else dom.tray.style.boxShadow='';
+    return t;
+  }
+  function renderHud(){
+    dom.score.textContent=state.score;
+    dom.chainval.textContent='×'+L.chainMult(state.chain+1).toFixed(1);
+  }
+  function renderStrikes(){
+    var s=''; for(var i=0;i<3;i++) s+= i<state.strikes ? '🔥' : '·';
+    dom.strikes.textContent=s;
+  }
+  function feedback(msg, cls){
+    dom.feedback.textContent=msg; dom.feedback.className=cls||'fb-info';
+    dom.feedback.style.opacity=1;
+    clearTimeout(feedback._t);
+    feedback._t=setTimeout(function(){ dom.feedback.style.opacity=.55; },2200);
+  }
+
+  // ---------- falling letters ----------
+  function spawn(){
+    if(!running) return;
+    var ch='etaoinshrdlucmfwypvbgk'[Math.floor(Math.random()*21)];
+    var gold=Math.random()<GOLD_CHANCE;
+    var el=document.createElement('div');
+    el.className='drop'+(gold?' gold':''); el.textContent=ch.toUpperCase();
+    var fw=dom.field.clientWidth;
+    var x=Math.max(24, Math.min(fw-24, 30+Math.random()*(fw-60)));
+    el.style.left=x+'px';
+    dom.field.appendChild(el);
+    var d={el:el, ch:ch, gold:gold, born:Date.now()};
+    drops.push(d);
+    requestAnimationFrame(function step(){
+      if(!d.dead){
+        var p=(Date.now()-d.born)/FALL_MS;
+        if(p>=1) land(d);
+        else{ d.el.style.transform='translateY('+(p*(dom.field.clientHeight+50))+'px)';
+          requestAnimationFrame(step); }
+      }
+    });
+  }
+  function land(d){
+    if(d.dead) return; d.dead=true;
+    d.el.remove();
+    drops=drops.filter(function(x){return x!==d;});
+    if(!running) return;
+    if(tray.length>=TRAY_MAX) strike('Tray overflow! A letter was lost.');
+    else addTile(d.ch, d.gold);
+  }
+  function strike(msg){
+    state.strikes++; renderStrikes();
+    dom.stage.classList.remove('shake'); void dom.stage.offsetWidth;
+    dom.stage.classList.add('shake');
+    feedback(msg+' ('+state.strikes+'/3)','fb-no');
+    if(state.strikes>=3) end(false);
+  }
+
+  // ---------- input ----------
+  function highlight(){
+    var w=dom.word.value.toLowerCase();
+    tray.forEach(function(t){ t.el.classList.remove('willuse','used'); });
+    if(!w) return;
+    var idxs=L.pickIndices(tray,w);
+    if(idxs) idxs.forEach(function(i){ tray[i].el.classList.add('willuse'); });
+  }
+  function submit(){
+    if(!running) return;
+    var w=dom.word.value.toLowerCase().trim();
+    var v=L.validate(w, tray.map(function(t){return t.ch;}), state.prev, DICT);
+    if(!v.ok){
+      feedback('✕ '+v.reason,'fb-no');
+      dom.word.classList.remove('shake'); void dom.word.offsetWidth;
+      dom.word.classList.add('shake');
+      return;
+    }
+    var idxs=L.pickIndices(tray,w);
+    var goldCount=idxs.filter(function(i){return tray[i].gold;}).length;
+    state.goldCount=goldCount;
+    var pts=L.score(w, state.chain, goldCount);
+    state.score+=pts;
+    state.words.push({w:w, pts:pts, gold:goldCount});
+    state.chain++;
+    state.bestChain=Math.max(state.bestChain, state.chain);
+    state.prev=w;
+
+    // pop used tiles, chain bump, float score
+    idxs.forEach(function(i){
+      var el=tray[i].el; if(el){ el.classList.add('out'); }
+    });
+    var usedSet=idxs;
+    setTimeout(function(){
+      tray=tray.filter(function(t,i){ return usedSet.indexOf(i)===-1; });
+      renderTray();
+    },260);
+
+    dom.stage.classList.add('chainbump');
+    setTimeout(function(){dom.stage.classList.remove('chainbump');},160);
+    var fs=document.createElement('div');
+    fs.className='floatscore'; fs.textContent='+'+pts+(goldCount?' ★':'');
+    fs.style.left='50%'; fs.style.top=(dom.field.clientHeight-40)+'px';
+    dom.field.appendChild(fs); setTimeout(function(){fs.remove();},850);
+
+    feedback('✓ '+w.toUpperCase()+'  +'+pts+'  chain ×'+L.chainMult(state.chain).toFixed(1),'fb-ok');
+    dom.word.value=''; highlight(); renderHud();
+  }
+
+  // ---------- clock / loop ----------
+  function tick(){
+    if(!running) return;
+    var left=Math.max(0, state.seconds-(Date.now()-state.started)/1000);
+    var m=Math.floor(left/60), s=Math.floor(left%60);
+    dom.timerlabel.textContent=m+':'+(s<10?'0':'')+s;
+    dom.timerfill.style.width=(left/GAME_SECONDS*100)+'%';
+    document.body.classList.toggle('low', left<30);
+    if(left<=0) end(true);
+  }
+  function end(timeUp){
+    running=false;
+    clearInterval(spawnTimer); clearInterval(tickTimer);
+    drops.forEach(function(d){ d.dead=true; d.el.remove(); }); drops=[];
+    dom.word.disabled=true; dom.submit.disabled=true;
+    dom['es-score'].textContent=state.score;
+    dom['es-words'].textContent=state.words.length;
+    dom['es-chain'].textContent=state.bestChain;
+    dom.endtitle.innerHTML=timeUp?'TIME <b>UP</b>':'CHAIN <b>BROKEN</b>';
+    dom.endsub.textContent=timeUp?'you outlasted the rain':'three strikes — the rain washed your letters away';
+    dom.wordlist.innerHTML=state.words.length
+      ? 'FORGED: '+state.words.map(function(x){
+          return '<b>'+x.w.toUpperCase()+'</b>'+(x.gold?'★':'')+' '+x.pts;
+        }).join(' · ')
+      : 'No words forged. The rain waits for no one.';
+    dom.endov.classList.remove('hidden');
+  }
+
+  function start(){
+    dom.startov.classList.add('hidden');
+    dom.endov.classList.add('hidden');
+    reset();
+    // seed the chain friendly: guarantee a vowel early
+    clearInterval(spawnTimer); clearInterval(tickTimer);
+    spawnTimer=setInterval(spawn, SPAWN_EVERY);
+    tickTimer=setInterval(tick, 250);
+    spawn(); setTimeout(spawn,700); setTimeout(spawn,1500);
+    tick();
+  }
+
+  dom.submit.addEventListener('click', submit);
+  dom.word.addEventListener('input', highlight);
+  dom.word.addEventListener('keydown', function(e){ if(e.key==='Enter') submit(); });
+  $('startbtn').addEventListener('click', start);
+  $('againbtn').addEventListener('click', start);
+})();
+</script>
+</body>
+</html>
